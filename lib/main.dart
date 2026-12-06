@@ -1,17 +1,60 @@
+import 'package:authentication_app/features/auth/data/firebase_auth_repo.dart';
+import 'package:authentication_app/features/auth/presentation/components/loading.dart';
+import 'package:authentication_app/features/auth/presentation/cubits/auth_cubit.dart';
+import 'package:authentication_app/features/auth/presentation/cubits/auth_states.dart';
+import 'package:authentication_app/features/auth/presentation/pages/auth_page.dart';
+import 'package:authentication_app/features/home/presentation/pages/home_page.dart';
+import 'package:authentication_app/firebase_options.dart';
+import 'package:authentication_app/themes/dark_mode.dart';
+import 'package:authentication_app/themes/light_mode.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const MyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  runApp(MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  MyApp({super.key});
+
+  final firebaseAuthRepo = FirebaseAuthRepo();
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthCubit>(
+          create: (context) =>
+              AuthCubit(authRepo: firebaseAuthRepo)..checkAuth(),
+        ),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: lightMode,
+        darkTheme: darkMode,
+        home: BlocConsumer<AuthCubit, AuthState>(
+          builder: (context, state) {
+            if (state is Unauthenticated) {
+              return const AuthPage();
+            }
+            if (state is Authenticated) {
+              return const HomePage();
+            } else {
+              return const LoadingScreen();
+            }
+          },
+          listener: (context, state) {
+            if (state is AuthError) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(state.message)));
+            }
+          },
+        ),
+      ),
     );
   }
 }
